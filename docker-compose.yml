@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  game-wiki:
+    image: ghcr.io/libin257/gamewiki_wiki:latest
+    pull_policy: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - AUTO_DEPLOY_ON_COMPLETION=true
+      - DEPLOY_WEBHOOK_SECRET=${DEPLOY_WEBHOOK_SECRET}
+      - DEPLOY_SCRIPT_PATH=/app/scripts/deploy-dokploy.sh
+      - DOKPLOY_WEBHOOK_URL=${DOKPLOY_WEBHOOK_URL}
+    env_file:
+      - .env.local
+    volumes:
+      # 挂载 Docker socket（允许容器内执行 Docker 命令）
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 挂载部署脚本
+      - ./scripts:/app/scripts:ro
+      # 挂载项目目录（用于重新构建）
+      - .:/app/project:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

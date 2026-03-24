@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>批量创建测试</title>
+  <style>
+    body { font-family: monospace; padding: 20px; }
+    .log { margin: 10px 0; padding: 10px; background: #f0f0f0; }
+    .error { background: #ffcccc; }
+    .success { background: #ccffcc; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>批量创建关键词检查测试</h1>
+
+  <button onclick="testCheckKeywords()">1. 测试关键词检查 API</button>
+  <button onclick="testFullFlow()">2. 测试完整流程</button>
+  <button onclick="clearLogs()">清除日志</button>
+
+  <div id="logs"></div>
+
+  <script>
+    function log(message, type = 'log') {
+      const div = document.createElement('div');
+      div.className = 'log ' + type;
+      div.textContent = new Date().toLocaleTimeString() + ' - ' + message;
+      document.getElementById('logs').appendChild(div);
+    }
+
+    function clearLogs() {
+      document.getElementById('logs').innerHTML = '';
+    }
+
+    async function testCheckKeywords() {
+      log('开始测试关键词检查 API...');
+
+      const testData = {
+        keywords: [
+          {
+            gameSlug: "sorcerer-ascent",
+            keyword: "Sorcerer Ascent beginner"
+          }
+        ]
+      };
+
+      log('发送请求: ' + JSON.stringify(testData));
+
+      try {
+        const response = await fetch('/api/batch/check-keywords', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(testData)
+        });
+
+        const result = await response.json();
+        log('API 返回: ' + JSON.stringify(result, null, 2), 'success');
+
+        const status = result.results[0].status;
+        log('关键词状态: ' + status, status === 'game_not_found' ? 'error' : 'success');
+
+        return result;
+      } catch (error) {
+        log('错误: ' + error.message, 'error');
+      }
+    }
+
+    async function testFullFlow() {
+      log('开始测试完整流程...');
+
+      // 1. 检查关键词
+      const checkResult = await testCheckKeywords();
+
+      if (!checkResult) {
+        log('关键词检查失败', 'error');
+        return;
+      }
+
+      // 2. 模拟前端处理
+      log('模拟前端处理逻辑...');
+
+      const initialData = [{
+        slug: "sorcerer-ascent",
+        title: "Sorcerer Ascent",
+        keywordsWithStatus: [{
+          keyword: "Sorcerer Ascent beginner",
+          status: "checking"
+        }]
+      }];
+
+      const updatedData = initialData.map(game => {
+        const keywordsWithStatus = game.keywordsWithStatus.map(kw => {
+          const result = checkResult.results.find(
+            (r) => r.gameSlug === game.slug && r.keyword === kw.keyword
+          );
+
+          const newStatus = result?.status === 'exists' ? 'exists' : 'new';
+          log(`关键词 "${kw.keyword}" 状态: ${result?.status} → ${newStatus}`);
+
+          return {
+            keyword: kw.keyword,
+            status: newStatus,
+            existingArticle: result?.existingArticle
+          };
+        });
+        return { ...game, keywordsWithStatus };
+      });
+
+      log('更新后的数据: ' + JSON.stringify(updatedData, null, 2));
+
+      // 3. 模拟提交过滤
+      log('模拟提交过滤...');
+
+      const gamesToSubmit = updatedData.map(game => ({
+        ...game,
+        keywords: game.keywordsWithStatus
+          .filter(kw => {
+            const isNew = kw.status === 'new';
+            log(`过滤关键词 "${kw.keyword}": status="${kw.status}", 保留=${isNew}`);
+            return isNew;
+          })
+          .map(kw => kw.keyword)
+      })).filter(game => {
+        const hasKeywords = game.keywords && game.keywords.length > 0;
+        log(`游戏 "${game.slug}": 关键词数=${game.keywords?.length}, 保留=${hasKeywords}`);
+        return hasKeywords;
+      });
+
+      log('最终提交的游戏数: ' + gamesToSubmit.length,
+          gamesToSubmit.length > 0 ? 'success' : 'error');
+
+      if (gamesToSubmit.length === 0) {
+        log('❌ 错误: 没有需要生成的新关键词', 'error');
+      } else {
+        log('✅ 可以提交 ' + gamesToSubmit.length + ' 个游戏', 'success');
+        log('提交数据: ' + JSON.stringify(gamesToSubmit, null, 2));
+      }
+    }
+  </script>
+</body>
+</html>

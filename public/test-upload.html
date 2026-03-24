@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片上传功能测试</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+
+    .test-section {
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border-left: 4px solid #667eea;
+    }
+
+    .test-section h2 {
+      color: #333;
+      font-size: 18px;
+      margin-bottom: 15px;
+    }
+
+    .upload-area {
+      border: 2px dashed #667eea;
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      background: white;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .upload-area:hover {
+      border-color: #764ba2;
+      background: #f8f9fa;
+    }
+
+    .upload-area.dragover {
+      border-color: #764ba2;
+      background: #e9ecef;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .btn {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.3s;
+    }
+
+    .btn:hover {
+      background: #764ba2;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .result {
+      margin-top: 15px;
+      padding: 15px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .result.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .result.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .result.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+
+    .preview {
+      margin-top: 15px;
+      text-align: center;
+    }
+
+    .preview img {
+      max-width: 100%;
+      max-height: 400px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .stat-item {
+      background: white;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: bold;
+      color: #667eea;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .link {
+      color: #667eea;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .link:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      background: #f8f9fa;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🖼️ 图片上传功能测试</h1>
+    <p class="subtitle">测试 WebP 转换和 Supabase Storage 上传</p>
+
+    <!-- 测试 1: 文件验证 -->
+    <div class="test-section">
+      <h2>测试 1: 文件验证</h2>
+      <div class="upload-area" id="validateArea">
+        <p>📁 点击或拖拽文件到此处</p>
+        <p style="font-size: 12px; color: #666; margin-top: 10px;">测试文件大小和类型验证</p>
+      </div>
+      <input type="file" id="validateInput" accept="image/*">
+      <div id="validateResult"></div>
+    </div>
+
+    <!-- 测试 2: WebP 转换 -->
+    <div class="test-section">
+      <h2>测试 2: WebP 转换</h2>
+      <div class="upload-area" id="convertArea">
+        <p>🔄 点击或拖拽图片到此处</p>
+        <p style="font-size: 12px; color: #666; margin-top: 10px;">测试图片转换为 WebP 格式</p>
+      </div>
+      <input type="file" id="convertInput" accept="image/*">
+      <div id="convertResult"></div>
+    </div>
+
+    <!-- 测试 3: 完整上传流程 -->
+    <div class="test-section">
+      <h2>测试 3: 完整上传流程</h2>
+      <div class="upload-area" id="uploadArea">
+        <p>☁️ 点击或拖拽图片到此处</p>
+        <p style="font-size: 12px; color: #666; margin-top: 10px;">测试上传到 Supabase Storage</p>
+      </div>
+      <input type="file" id="uploadInput" accept="image/*">
+      <div id="uploadResult"></div>
+    </div>
+
+    <!-- 访问实际页面 -->
+    <div class="test-section" style="border-left-color: #28a745;">
+      <h2>✅ 访问实际功能</h2>
+      <p style="margin-bottom: 15px;">在批量创建页面中测试完整功能：</p>
+      <a href="http://localhost:3001/admin/batch" target="_blank" class="btn">打开批量创建页面</a>
+    </div>
+  </div>
+
+  <script type="module">
+    // 导入 storage 工具函数
+    import { validateImageFile, convertToWebP, uploadGameImage } from './src/lib/utils/storage.ts'
+
+    // 工具函数
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 Bytes'
+      const k = 1024
+      const sizes = ['Bytes', 'KB', 'MB']
+      const i = Math.floor(Math.log(bytes) / Math.log(k))
+      return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
+    }
+
+    function showResult(elementId, type, message) {
+      const element = document.getElementById(elementId)
+      element.innerHTML = `<div class="result ${type}">${message}</div>`
+    }
+
+    // 测试 1: 文件验证
+    const validateArea = document.getElementById('validateArea')
+    const validateInput = document.getElementById('validateInput')
+
+    validateArea.addEventListener('click', () => validateInput.click())
+    validateArea.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      validateArea.classList.add('dragover')
+    })
+    validateArea.addEventListener('dragleave', () => {
+      validateArea.classList.remove('dragover')
+    })
+    validateArea.addEventListener('drop', (e) => {
+      e.preventDefault()
+      validateArea.classList.remove('dragover')
+      const file = e.dataTransfer.files[0]
+      if (file) handleValidate(file)
+    })
+
+    validateInput.addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (file) handleValidate(file)
+    })
+
+    function handleValidate(file) {
+      const result = validateImageFile(file)
+
+      if (result.valid) {
+        showResult('validateResult', 'success', `
+          ✅ <strong>验证通过</strong><br>
+          文件名: ${file.name}<br>
+          类型: ${file.type}<br>
+          大小: ${formatBytes(file.size)}
+        `)
+      } else {
+        showResult('validateResult', 'error', `
+          ❌ <strong>验证失败</strong><br>
+          ${result.error}
+        `)
+      }
+    }
+
+    // 测试 2: WebP 转换
+    const convertArea = document.getElementById('convertArea')
+    const convertInput = document.getElementById('convertInput')
+
+    convertArea.addEventListener('click', () => convertInput.click())
+    convertArea.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      convertArea.classList.add('dragover')
+    })
+    convertArea.addEventListener('dragleave', () => {
+      convertArea.classList.remove('dragover')
+    })
+    convertArea.addEventListener('drop', (e) => {
+      e.preventDefault()
+      convertArea.classList.remove('dragover')
+      const file = e.dataTransfer.files[0]
+      if (file) handleConvert(file)
+    })
+
+    convertInput.addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (file) handleConvert(file)
+    })
+
+    async function handleConvert(file) {
+      showResult('convertResult', 'info', `
+        <span class="loading"></span>正在转换为 WebP...
+      `)
+
+      try {
+        const webpBlob = await convertToWebP(file)
+        const originalSize = file.size
+        const webpSize = webpBlob.size
+        const reduction = ((1 - webpSize / originalSize) * 100).toFixed(1)
+
+        const url = URL.createObjectURL(webpBlob)
+
+        showResult('convertResult', 'success', `
+          ✅ <strong>转换成功</strong>
+          <div class="stats">
+            <div class="stat-item">
+              <div class="stat-label">原始大小</div>
+              <div class="stat-value">${formatBytes(originalSize)}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">WebP 大小</div>
+              <div class="stat-value">${formatBytes(webpSize)}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">减少</div>
+              <div class="stat-value">${reduction}%</div>
+            </div>
+          </div>
+          <div class="preview">
+            <img src="${url}" alt="WebP 预览">
+          </div>
+        `)
+      } catch (error) {
+        showResult('convertResult', 'error', `
+          ❌ <strong>转换失败</strong><br>
+          ${error.message}
+        `)
+      }
+    }
+
+    // 测试 3: 完整上传
+    const uploadArea = document.getElementById('uploadArea')
+    const uploadInput = document.getElementById('uploadInput')
+
+    uploadArea.addEventListener('click', () => uploadInput.click())
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      uploadArea.classList.add('dragover')
+    })
+    uploadArea.addEventListener('dragleave', () => {
+      uploadArea.classList.remove('dragover')
+    })
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault()
+      uploadArea.classList.remove('dragover')
+      const file = e.dataTransfer.files[0]
+      if (file) handleUpload(file)
+    })
+
+    uploadInput.addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (file) handleUpload(file)
+    })
+
+    async function handleUpload(file) {
+      showResult('uploadResult', 'info', `
+        <span class="loading"></span>正在上传到 Supabase Storage...
+      `)
+
+      try {
+        const result = await uploadGameImage(file, 'test-game')
+
+        if ('error' in result) {
+          showResult('uploadResult', 'error', `
+            ❌ <strong>上传失败</strong><br>
+            ${result.error}
+          `)
+        } else {
+          showResult('uploadResult', 'success', `
+            ✅ <strong>上传成功</strong><br>
+            路径: <code>${result.path}</code><br>
+            URL: <a href="${result.url}" target="_blank" class="link">${result.url}</a>
+            <div class="preview">
+              <img src="${result.url}" alt="上传的图片">
+            </div>
+          `)
+        }
+      } catch (error) {
+        showResult('uploadResult', 'error', `
+          ❌ <strong>上传失败</strong><br>
+          ${error.message}
+        `)
+      }
+    }
+  </script>
+</body>
+</html>
